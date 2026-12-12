@@ -2,11 +2,11 @@
 
 > 拍一张错题照片，走完「识别 → 确认 → 定位 → 诊断 → 复习 → 重讲」的完整闭环。
 
-[![version](https://img.shields.io/badge/version-0.4.1--rdfz.1-8a4b2a)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.4.3-8a4b2a)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-2f6f4e)](LICENSE)
 [![node](https://img.shields.io/badge/node-%E2%89%A520-3c6e9f)](package.json)
 
-**当前版本：V0.4.1-rdfz.1**（rdfz.ai 互动课件集成版）
+**当前版本：V0.4.3（同步版）**（rdfz.ai 互动课件集成版；业务能力与独立站 `v0.4.3` 对齐）
 
 > **这是集成仓，不是独立站。** 本仓库面向 rdfz.ai 课件运行时：
 > 身份由宿主注入（`sessionUser`），没有邮箱登录、注册与自建令牌，
@@ -51,21 +51,46 @@
 
 | 阶段 | 能力 | 说明 |
 |---|---|---|
-| ① 拍照 | 相册/相机上传、拖拽 | 单张 ≤12MB；EXIF 校正、长边降采样、感知哈希去重 |
+| ① 拍照 | 相册/相机上传、拖拽、**框选摆正** | 单张 ≤12MB；选图后拖动方框只圈住本题，可左/右/180° 旋转；服务端按 EXIF 摆正、裁背景、居中补白边、长边 1600 |
 | 页内取景（B） | 触屏小屏可选通道 | `getUserMedia` + canvas 抓帧；能力不可用则隐藏；离开页面释放视频流 |
 | 设备适配 | 一套代码三档布局 | 断点 768/1024 + pointer + 触控点；手机底部操作条、44px 触控目标 |
-| ② 识别 | 双通道并行 | 印刷体（DeepSeek-OCR）+ 手写（GLM-5.3-Flash）；冲突按 bbox 重叠互校 |
+| ② 识别 | 双通道并行 | 印刷体 + 手写两路，冲突按 bbox 重叠互校；宿主模型的 JSON 输出做围栏剥离与截断修复 |
 | ②b 确认 | 强制回显确认 | 服务端三重校验（`CONFIRM_REQUIRED` / `CONFLICT_UNRESOLVED` / `STALE_CONFIRM`） |
 | ③ 定位 | 题库检索 + 未命中自解 | 命中给知识点与标准解；未命中标注"模型独立解答"并可继续 |
-| ④ 批改 | 答案 / 方法 / 3–7 步骨架 / 首错步 / 主标签 | 完整推导默认收起，确认后解锁 |
+| ④ 批改 | 答案 / 方法 / 3–7 步骨架 / 首错步 / 主标签 | 完整推导默认收起，确认后解锁；同批生成费曼追问（AI 优先、模板兜底，原文不下发） |
 | ⑤ 复习 | 艾宾浩斯 1/2/4/7/15/30 | 做错重置；复做复用「识别→确认」链路；节点级 `rule / verify / compare` 三档判题 |
-| ⑥ 费曼 | 固定 2 轮：同学提问 → 同点重讲 | 模板只填槽、术语闸门、四维评分；仅第 2 轮 `effective_verdict` 回写掌握态 |
-| ⑮ 台账 | 三态 + 七类错因筛选 | 已掌握 / 待加强 / 未判定；支持复习、检验、详情联动 |
+| ⑥ 费曼 | 固定 2 轮：自查讲解 → 同点重讲 | 追问原文只进台账、不下发前端；模板只填槽、术语闸门、四维评分；仅第 2 轮 `effective_verdict` 回写掌握态 |
+| 题库 | 数据文件 + 导入/回滚 | `BANK_FILE` 存放（当前 937 题），预检/提交/回滚全程可审计；`/api/admin/bank/*` 用 `ADMIN_TOKEN` 鉴权 |
+| 复制错题 | 同题新作答 | 题干带出、只补步骤、沿用本题标准解；不新增台账卡片与复习计划 |
+| 数据导出 | 带走自己的记录 | `GET /api/export`，只导本人数据；图片仍按宿主身份鉴权，导出不含追问原文与密钥 |
+| ⑮ 台账 | 三态 + 七类错因筛选 | 已掌握 / 待加强 / 未判定；支持复习、检验、详情联动、补做记录 |
 | 语音 | 录音转写 | `MediaRecorder` ≤60s → ASR → 回填可编辑文本 |
-| 账号 | 邮箱注册登录 | scrypt 加盐、JWT + refresh；所有查询按 `owner_id` 隔离 |
+| 身份 | 宿主注入，无自建账号 | 所有查询按 `owner_id`（`platform:[kind,schoolId,studentId]`）隔离 |
 | PWA | 应用外壳缓存 | Service Worker 只缓存静态外壳，`/api` 一律绕过 |
 
 **尚未实现**：⑦ PDF 归档、⑭ 整卷批量导入、双路检索互校、家长/学生多档案、F1 跨端同步（协议依赖 `questions` 表与可吊销 refresh，见「已知限制」）。对应入口在界面中置灰，不以静态页充数。
+
+## 与独立站的能力对齐（P0–P3）
+
+按《A → B 能力迁移方案》分四批移植，每批一个独立 commit，可单独 `git revert`。
+
+| 批次 | 内容 | 状态 |
+|---|---|---|
+| P0 | `buildApp()` 与启动解耦；`scripts/lib/host-context.ts`（`asStudent` 造宿主上下文 + 数据作用域） | ✅ 已完成 |
+| P1 | 题库数据化（`BANK_FILE`）、批量导入/回滚、`/api/admin/bank/*`、937 题入库 | ✅ 已完成 |
+| P2 | 拍摄框选（`CropStep` + `cropToPrepared`）、服务端 `normalizeForVision`、视觉 JSON 加固、费曼追问预生成 | ✅ 已完成 |
+| P3 | 数据导出（`/api/export`）、复制错题（`/api/records/:id/copy` + `/api/copies/:id/submit`） | ✅ 已完成 |
+
+**明确不迁移**（与宿主身份模型冲突）：
+
+| 能力 | 原因 |
+|---|---|
+| 图片 HMAC 签名 | 宿主每请求鉴权，签名链接会变成可绕过的身份凭证；本仓库 `signImagePath` 保持返回 `/api/images/:id` |
+| 自建模型网关/密钥 | 模型选择、超时、重试由宿主 `platformCompletion()` 决定，本仓库不持有任何模型密钥 |
+| 未命中联网取证 / 自解自检 | 宿主环境通常禁止出网，且需要外部搜索 key |
+| 用户协议勾选 | 账号与合规由宿主负责，本仓库只保留 `docs/legal/terms-v1.md` 备查 |
+
+> 双仓同步约定：每批迁移后更新本表与 [docs/identity-provider.md](docs/identity-provider.md) 的「已对齐能力」清单，避免业务漂移。
 
 ## v0.4 平台接入改造
 
@@ -256,6 +281,14 @@ python -m pip install sympy antlr4-python3-runtime==4.11
 | `MODEL_ASR` | `XingChenAGI/XingChenASR-V3.2-Ultra` | 语音转写 |
 | `MODEL_EXAM_POLICY` | `block` | 真题不送生成式模型 |
 | `FEYNMAN_TEMPLATE_VERSION` | `feynman-tpl-2.0.0` | 与问句一起落库 |
+| `BANK_FILE` | `data/bank/questions.json` | 题库数据文件（公共资产，不按学生分作用域）；缺失时降级为 8 道内置演示题 |
+| `ADMIN_TOKEN` | 空 | `/api/admin/bank/*` 的调用令牌；未配置时该组接口返回 503 |
+| `BANK_IMPORT_DIR` | `data/bank/inbox` | 题库导入的路径白名单，导入文件必须在此目录内 |
+| `BANK_BACKUP_DIR` | `data/bank/backups` | 导入前自动备份的落点 |
+| `BACKUP_KEEP` | `10` | 备份保留份数 |
+| `MAX_IMPORT_MB` / `MAX_IMPORT_COUNT` | `50` / `5000` | 单次导入的体积与题数上限 |
+| `BASE_PATH` | `/v4` | 课件挂载基址；驱动前端 base 与题图 URL 前缀 |
+| `LOG_LEVEL` | `info` | 日志级别 |
 
 配置示例（本地演示模式，不调用模型）：
 
@@ -289,6 +322,12 @@ pnpm run test:fixes     # 缺陷回归（BUG-01…BUG-25，37 条断言）
 pnpm run test:review    # 复习到期与幂等（自启隔离实例）
 pnpm run test:full      # 8 条样本 ①→⑥ 全流程
 pnpm run test:bench     # 5000 条数据下的写入基准
+
+# 宿主模式（无登录）：直接注入 lessonRequests 上下文 + 数据作用域
+pnpm run test:identity:host    # 身份契约在宿主下的 13 条断言
+pnpm run test:bank:host        # 题库加载、列表、状态（12 条）
+pnpm run test:bank:import      # 导入预检/提交/回滚（9 条）
+pnpm run test:capture:copy     # 框选预处理、追问预生成、导出、复制错题、交叉隔离（30 条）
 ```
 
 CI（GitHub Actions）在每次 push / PR 时执行 `pnpm install --frozen-lockfile → typecheck → build → check:secrets`；需要模型密钥的用例不在 CI 中运行。

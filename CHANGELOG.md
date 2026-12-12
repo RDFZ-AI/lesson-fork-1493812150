@@ -2,6 +2,33 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.4.3] - 2026-12-12
+
+与独立站 `v0.4.3` 的能力同步版：按《A → B 能力迁移方案》完成 P2（拍摄、视觉、费曼）与 P3（导出、复制），题库（P1）已在上一版落地。
+
+### 新增
+
+- **拍摄框选（P2）**：`components/CropStep.tsx`；选图后先框选再上传——拖动方框、四角缩放、左/右/180° 旋转、全选；画布高度限制 58vh，手机与桌面都不遮挡按钮。`lib/image.ts` 增加 `loadOriginal` / `rotatedSize` / `cropToPrepared`（裁切 + 旋转 + 降采样 + 重算 phash 与清晰度）。上传表单新增 `cropped` 字段。
+- **服务端确定性预处理（P2）**：新增 `lib/normalize.ts::normalizeForVision`——只做 EXIF 摆正 → 裁背景 → 居中补 2% 白边 → 长边 1600，**不做角度猜测**（投影法在真实照片上误判率高，摆正交给拍摄页）。上传响应回 `cropped` / `auto_trimmed` / `normalize_ms` 便于排查。
+- **费曼追问预生成（P2）**：新增 `modules/feynman/probe.ts`；首次批改落库时同批生成追问写入 `feynman_probes`（`source=ai`），模型不可用或输出不合格时退回模板（`source=template`），失败不影响批改。网关新增 `feynman_probe` 角色，走宿主 `platformCompletion`。
+- **数据导出（P3）**：新增 `routes/export.ts`，`GET /api/export` 只导出本人数据（批改、补做、复习、讲解），说明文案声明不含追问原文与模型密钥；设置面板增加「导出我的数据」。
+- **复制错题（P3）**：`POST /api/records/:task_id/copy` 带出题干与标准解，`POST /api/copies/:copy_id/submit` 只收步骤并沿用本题标准解判题；`source=copy` 的记录不新增台账卡片、不新建复习计划，只在详情页「补做记录」里出现；复制记录再复制返回 `400 COPY_OF_COPY`。新增 `CopyView` 与 `#/copy/:id` 路由。
+
+### 变更
+
+- **视觉通道 JSON 加固**：`parseJsonObject` 改为「围栏剥离 → 首个 `{` 切片 → 截断括号补齐」三级尝试，宿主模型输出被 `max_tokens` 截断时不再整单失败；手写识别提示词补齐「按文字实际方向阅读」「禁止在 steps 里嵌套 steps」。
+- **追问原文不下发**：费曼会话与台账详情返回的 `q_text` 一律置空，前端改为固定要求文案（「本轮要求」）；追问原文只在服务端作为评分依据与台账留痕。
+- `GradingRec` 增加 `source` / `copied_from`；`ConfirmedSolution` 增加 `stem` / `redo_of` / `source`（可选，向后兼容旧数据）。
+- **测试基建**：`scripts/lib/host-context.ts` 的 `inject` 在无 body 时不再声明 `content-type: application/json`（否则 Fastify 以「空 JSON body」400 拒绝）。
+
+### 测试
+
+- 新增 `scripts/qa-capture-copy-host.ts`（`pnpm run test:capture:copy`，30 条断言）：上传留痕与预处理、追问降级模板、导出字段、复制判题、复制记录不可再复制、跨 studentId 交叉隔离。
+
+### 验收
+
+`typecheck` / `web tsc` / `check:secrets` / `qa-bank-host 12` / `qa-bank-import-host 9` / `qa-identity 6` / `qa-identity-host 13` / `qa-locate`（`bank_size 945`）/ `qa-capture-copy-host 30` 全绿；`web build` 与 `server build` 通过（Windows 下不跑 `pnpm deploy`，见风险 R3）。
+
 ## [0.4.1-rdfz.1] - 2026-12-12
 
 首个独立发布的 rdfz 集成版，由原仓库 PR #4（V0.4.1 基线）拆出，独立成仓便于按宿主需求演进。

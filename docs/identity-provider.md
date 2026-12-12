@@ -73,3 +73,23 @@ DATA_DIR=.qa/identity PROVIDER_MODE=mock pnpm exec tsx scripts/qa-identity.ts
 覆盖项：provider 已注册、默认实现正确、无凭证 → null、非 Bearer → null、损坏令牌 → null、refresh 令牌不能当 access、有效令牌 → 同一用户、logout 后失效、provider 可替换。
 
 **注意**：契约测试里的 `JwtIdentityProvider` 断言只适用于独立站。rdfz 集成仓跑这条脚本时，只保留「注册 / 可替换 / 宿主实现」三组，JWT 组会被自动跳过（脚本内按 `provider.name` 分支）。
+
+## 已对齐能力清单（两仓共用一份业务代码）
+
+身份契约统一后，以下业务能力在两仓行为一致，只差"谁提供身份"与"谁调用模型"。
+每完成一批迁移就更新本表，避免双仓业务漂移（风险 R7）。
+
+| 能力 | 独立站（`john-BJ/-`） | rdfz 集成（本仓库） | 对齐批次 |
+|---|---|---|---|
+| 上传/去重/原图鉴权 | HMAC 签名 URL | 宿主逐请求鉴权，链接不签名 | v0.4.1 |
+| 双通道识别 + 强制确认 | 自建网关（多模型角色） | 宿主 `platformCompletion` + JSON 加固 | P2（v0.4.3） |
+| 拍摄框选与摆正 | `CropStep` + `cropToPrepared` | 同左（按 hunk 合入） | P2（v0.4.3） |
+| 识别前预处理 | `normalizeForVision` | 同左（服务端确定性，不猜角度） | P2（v0.4.3） |
+| 题目定位 | 题库指纹 + 联网取证 + 自解自检 | 题库指纹 + 模型自解（不联网） | P1（v0.4.2） |
+| 首次批改 / 掌握态 / 复习 | 单例 repo | 按 `dataRoot` 分作用域 + 宿主写锁 | v0.4.1 |
+| 题库数据化与导入 | `BANK_FILE` + 管理接口 | 同左（937 题） | P1（v0.4.2） |
+| 费曼追问预生成 | `feynman_probes` + 模板兜底 | 同左，原文一律不下发 | P2（v0.4.3） |
+| 数据导出 | `GET /api/export` | 同左（图片走宿主鉴权） | P3（v0.4.3） |
+| 复制错题 | `/api/records/:id/copy` + `/api/copies/:id/submit` | 同左（不新增台账卡片） | P3（v0.4.3） |
+| 未命中联网取证 / 自解自检 | `websearch.ts` / `agent.ts` | **不迁移**（宿主不出网、不持密钥） | — |
+| 用户协议勾选 | `TermsGate` + `/api/legal/terms` | **不迁移**（宿主负责合规） | — |
