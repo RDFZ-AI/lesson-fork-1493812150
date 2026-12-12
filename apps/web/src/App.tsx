@@ -12,6 +12,7 @@ import { LedgerView } from './pages/LedgerView'
 import { LedgerDetailView } from './pages/LedgerDetailView'
 import { ReviewView } from './pages/ReviewView'
 import { FeynmanView } from './pages/FeynmanView'
+import { CopyView } from './pages/CopyView'
 import { ReviewResultView } from './pages/ReviewResultView'
 import { SettingsPanel } from './components/SettingsPanel'
 import { useLayoutTier } from './features/responsive/useLayoutTier'
@@ -170,6 +171,7 @@ export default function App() {
               flow.startRedo(id)
               navigate('/flow')
             }}
+            onCopy={(id) => navigate(`/copy/${id}`)}
           />
         )}
 
@@ -183,6 +185,15 @@ export default function App() {
               flow.startRedo(route.id)
               navigate('/flow')
             }}
+            onCopy={() => navigate(`/copy/${route.id}`)}
+          />
+        )}
+
+        {route.name === 'copy' && (
+          <CopyView
+            gradeTaskId={route.id}
+            onBack={() => navigate(`/ledger/${route.id}`)}
+            onDetail={() => navigate(`/ledger/${route.id}`)}
           />
         )}
 

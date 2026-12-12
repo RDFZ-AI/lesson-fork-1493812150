@@ -9,6 +9,29 @@ export function SettingsPanel({ open, onClose, user, onLogout }: {
   const [health, setHealth] = useState<ModelsHealth | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
+
+  /** 换设备 / 换部署时把本人记录带走：只导出本人数据，不含追问原文与密钥 */
+  async function exportMine() {
+    setExporting(true)
+    setExportError(null)
+    try {
+      const data = await api.exportData()
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `cuoti-export-${new Date().toISOString().slice(0, 10)}.json`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      setExportError(e instanceof Error ? e.message : '导出失败')
+    } finally {
+      setExporting(false)
+    }
+  }
+
   async function test() {
     setBusy(true); setError(null)
     try { setHealth(await api.modelsHealth()) }
@@ -40,6 +63,17 @@ export function SettingsPanel({ open, onClose, user, onLogout }: {
         拍照上传、双通道识别、回显确认、题目定位、首次批改、艾宾浩斯复习、费曼重讲及错题台账。
         PDF 归档、整卷导入和同类题推荐尚未开放。
       </div></section>
+      <section>
+        <div className="spread" style={{ marginBottom: 8 }}>
+          <div className="field-label">我的数据</div>
+          <button className="btn btn-sm" onClick={() => void exportMine()} disabled={exporting}>
+            {exporting ? <Spinner /> : null}
+            {exporting ? '打包中…' : '导出我的数据'}
+          </button>
+        </div>
+        {exportError && <Banner tone="err">{exportError}</Banner>}
+        <span className="hint">导出本人错题、补做、复习与讲解记录（JSON），不含追问原文与密钥。</span>
+      </section>
       <section className="row" style={{ justifyContent: 'space-between' }}><span className="hint">由宿主选择身份或退出，已保存记录保留在服务端。</span><button className="btn" onClick={onLogout}>切换身份或退出</button></section>
     </div>
   </Modal>
