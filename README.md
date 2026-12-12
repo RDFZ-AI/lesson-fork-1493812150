@@ -281,7 +281,7 @@ python -m pip install sympy antlr4-python3-runtime==4.11
 | `MODEL_ASR` | `XingChenAGI/XingChenASR-V3.2-Ultra` | 语音转写 |
 | `MODEL_EXAM_POLICY` | `block` | 真题不送生成式模型 |
 | `FEYNMAN_TEMPLATE_VERSION` | `feynman-tpl-2.0.0` | 与问句一起落库 |
-| `BANK_FILE` | `data/bank/questions.json` | 题库数据文件（公共资产，不按学生分作用域）；缺失时降级为 8 道内置演示题 |
+| `BANK_FILE` | `assets/bank/questions.json` | 题库数据文件（公共资产，随代码入库，不按学生分作用域）；缺失时降级为 8 道内置演示题 |
 | `ADMIN_TOKEN` | 空 | `/api/admin/bank/*` 的调用令牌；未配置时该组接口返回 503 |
 | `BANK_IMPORT_DIR` | `data/bank/inbox` | 题库导入的路径白名单，导入文件必须在此目录内 |
 | `BANK_BACKUP_DIR` | `data/bank/backups` | 导入前自动备份的落点 |

@@ -2,7 +2,7 @@
  * 题库导入验收（宿主版，用 inject 走后台接口，不依赖真实服务与登录）。
  *
  * 覆盖：预检 → 提交 → 数量变化 → 回滚 → 权限。
- * 全部在隔离目录 `.qa/bank-import/` 内进行，**不碰** data/bank/questions.json。
+ * 全部在隔离目录 `.qa/bank-import/` 内进行，**不碰** assets/bank/questions.json。
  *
  * 运行：pnpm run test:bank:import
  */
@@ -12,7 +12,7 @@ import path from 'node:path'
 const ROOT = process.cwd()
 const DIR = path.resolve(ROOT, '.qa', 'bank-import')
 const BANK = path.join(DIR, 'questions.json')
-const SRC = path.resolve(ROOT, 'data', 'bank', 'questions.json')
+const SRC = path.resolve(ROOT, 'assets', 'bank', 'questions.json')
 const INBOX = path.join(DIR, 'inbox')
 const SAMPLE = path.join(INBOX, 'sample.json')
 const TOKEN = 'test-admin-token'
@@ -21,7 +21,7 @@ const TOKEN = 'test-admin-token'
 fs.rmSync(DIR, { recursive: true, force: true })
 fs.mkdirSync(INBOX, { recursive: true })
 if (!fs.existsSync(SRC)) {
-  console.error('缺少源题库：data/bank/questions.json（先执行 P1 数据落地）')
+  console.error('缺少源题库：assets/bank/questions.json（先执行 P1 数据落地）')
   process.exit(1)
 }
 fs.copyFileSync(SRC, BANK)
