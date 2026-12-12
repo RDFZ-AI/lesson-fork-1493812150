@@ -2,14 +2,16 @@ import { env } from '../env'
 import { ApiError } from '../lib/errors'
 import { logger } from '../lib/logger'
 import { currentRequest, platformCompletion } from '../host'
-import { liveFeynman, liveOcr, liveOcrFallback, liveReason, liveVision } from './live'
+import { liveFeynman, liveFeynmanProbe, liveOcr, liveOcrFallback, liveReason, liveVision } from './live'
 import type { OcrOutput, VisionOutput } from './mock'
 
-export type Role = 'ocr' | 'vision' | 'reason' | 'feynman'
+export type Role = 'ocr' | 'vision' | 'reason' | 'feynman' | 'feynman_probe'
 export interface CallTrace { role: string; model: string; ms: number }
 export interface CallInput {
   imageBase64?: string; mime?: string; sampleId?: string | null; stemText?: string
   prompt?: string; payload?: string; isExamQuestion?: boolean
+  /** feynman_probe：首次批改时生成追问所需的上下文（只传结构化字段） */
+  probeContext?: string
 }
 async function withRetry<T>(run: () => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
@@ -43,6 +45,9 @@ export async function call<T>(role: Role, input: CallInput, trace: CallTrace[] =
     } else if (role === 'vision') {
       if (!input.imageBase64 || !input.mime) throw new ApiError(400, 'MISSING_IMAGE', '缺少图片数据')
       result = await withRetry(() => liveVision({ imageBase64: input.imageBase64!, mime: input.mime!, timeoutMs: env.llmTimeoutSec * 1000 }))
+    } else if (role === 'feynman_probe') {
+      if (!input.probeContext) throw new ApiError(400, 'MISSING_PROBE_CONTEXT', '缺少追问上下文')
+      result = await withRetry(() => liveFeynmanProbe({ payload: input.probeContext!, timeoutMs: env.llmTimeoutSec * 1000 }))
     } else if (input.prompt && input.payload) {
       result = await withRetry(() => liveFeynman({ prompt: input.prompt!, payload: input.payload!, timeoutMs: env.llmTimeoutSec * 1000 }))
     } else if (role === 'feynman') {
@@ -59,7 +64,7 @@ export async function call<T>(role: Role, input: CallInput, trace: CallTrace[] =
   }
 }
 export function gatewayMode() {
-  return { mode: 'live', provider: '宿主模型服务', models: { ocr: 'platform-selected', vision: 'platform-selected', reason: 'platform-selected', feynman: 'platform-selected' } }
+  return { mode: 'live', provider: '宿主模型服务', models: { ocr: 'platform-selected', vision: 'platform-selected', reason: 'platform-selected', feynman: 'platform-selected', feynman_probe: 'platform-selected' } }
 }
 export type { OcrOutput, VisionOutput }
 export interface ProviderHealth {

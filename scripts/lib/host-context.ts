@@ -78,7 +78,8 @@ export async function asStudent<T>(student: StudentInput, run: (inject: Inject) 
           method: method as never,
           url,
           payload,
-          headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) },
+          // 无 body 时不声明 JSON：否则 Fastify 会以「空 JSON body」400 拒绝
+          headers: { ...(payload ? { 'content-type': 'application/json' } : {}), ...(init?.headers ?? {}) },
         })
         const text = res.rawPayload.toString('utf8')
         let data: unknown = null

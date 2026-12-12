@@ -153,6 +153,12 @@ export interface ConfirmedSolution {
   edits: EditLog[]
   excluded_marks: RemovedMark[]
   confirmed_by: string
+  /** 确认后的题干（可人工修正）；为空时回退到识别通道原文，参与题库匹配 */
+  stem?: string | null
+  /** 复做确认：指向原批改 task_id，用于放行"同题复做"的判题校验 */
+  redo_of?: string | null
+  /** 确认来源：ocr=常规链路，copy=复制错题（题干预填、只补步骤） */
+  source?: 'ocr' | 'copy'
 }
 
 /* ------------------------------ §9.3 题目定位 ------------------------------- */

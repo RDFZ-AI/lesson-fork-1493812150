@@ -12,10 +12,12 @@ import { repo, type ImageRec, type RecognitionRec } from '../store/db'
 import { call, type CallTrace, type OcrOutput, type VisionOutput } from '../gateway'
 import { logger } from '../lib/logger'
 import { modelQuota } from '../lib/rate-limit'
+import { normalizeForVision } from '../lib/normalize'
 import { applyDiffToSteps, avgConf, buildDiff } from '../merge/diff'
 import { publicTask, startTask } from '../tasks'
 import { locateQuestion } from '../locate/service'
 import { gradeConfirmed } from '../grade/service'
+import { ensureProbes } from '../modules/feynman/probe'
 import { ERROR_LABELS, type ConfirmedSolution, type ConfirmedStep, type GradeResult, type LocateResult, type RecognizeResult } from '../types'
 
 export default async function flowRoutes(app: FastifyInstance) {
@@ -54,16 +56,22 @@ export default async function flowRoutes(app: FastifyInstance) {
       mime: image.mime, dedup_hit: dedup, duplicate_of: dedup ? image.image_id : null,
       sample_id: image.sample_id, sample_bound: Boolean(image.sample_id) })
     if (duplicate) return response(duplicate, true)
+    // 统一用 sharp 解码并重编码为 JPEG：既校验内容真是图片，也抹掉 EXIF 与潜在载荷；
+    // 再走一次确定性预处理（裁背景 + 居中 + 补白边），不猜角度——角度由拍摄页的框选/旋转决定
     let jpeg: Buffer
     let width = 0
     let height = 0
+    let autoTrimmed = false
+    let normalizeMs = 0
     try {
-      const image = sharp(buf, { failOn: 'error' }).rotate()
-      const meta = await image.metadata()
+      const meta = await sharp(buf, { failOn: 'error' }).rotate().metadata()
       if (!meta.width || !meta.height) throw new Error('no dimensions')
-      const output = await image.resize({ width: 1800, height: 1800, fit: 'inside', withoutEnlargement: true })
-        .jpeg({ quality: 88, mozjpeg: true }).toBuffer({ resolveWithObject: true })
-      jpeg = output.data; width = output.info.width; height = output.info.height
+      const norm = await normalizeForVision(buf, { maxLongEdge: 1600, quality: 88 })
+      jpeg = norm.buffer
+      width = norm.width
+      height = norm.height
+      autoTrimmed = norm.trimmed
+      normalizeMs = norm.ms
     } catch { throw err.badRequest('文件内容不是有效图片', 'BAD_IMAGE') }
     const image_id = newId('img')
     const filename = `${image_id}.jpg`
@@ -74,7 +82,13 @@ export default async function flowRoutes(app: FastifyInstance) {
       width, height, bytes: jpeg.length, sha256, phash, mime: 'image/jpeg', sample_id: sampleId,
       is_exam_question: isExam, created_at: nowIso() }
     repo.insertImage(rec)
-    return response(rec, false)
+    return {
+      ...response(rec, false),
+      // 客户端框选 / 服务端自动裁边 的留痕，便于排查"识别到的不是框里那块"
+      cropped: String(fields.cropped?.value ?? '') === 'true',
+      auto_trimmed: autoTrimmed,
+      normalize_ms: normalizeMs,
+    }
   })
   app.get('/api/images/:image_id/sign', async req => {
     const user = requireUser(req)
@@ -233,8 +247,26 @@ export default async function flowRoutes(app: FastifyInstance) {
         trace, oracle: rec?.meta.oracle ?? null, origSteps: rec?.channel_vision.steps.map(s => ({ idx: s.idx, text: s.text, latex: s.latex })) })
       ctx.setStage('生成批改报告', 80)
       repo.insertGrading({ task_id: ctx.task_id, confirm_id: solution.confirm_id, owner_id: user.user_id,
-        result, derivation: located.meta.derivation ?? [], created_at: nowIso() }, (located.stem ?? '').slice(0, 90))
+        result, derivation: located.meta.derivation ?? [], created_at: nowIso(),
+        source: 'ocr', copied_from: null }, (located.stem ?? '').slice(0, 90))
       repo.ensureSchedule(ctx.task_id, user.user_id, located.question_id)
+      // 追问在"首次录入"这一步生成并写入台账；失败静默降级模板，不阻断批改
+      ctx.setStage('生成费曼追问', 88)
+      try {
+        await ensureProbes(
+          {
+            ownerId: user.user_id,
+            gradeTaskId: ctx.task_id,
+            questionId: located.question_id,
+            stem: located.stem ?? '',
+            grading: result,
+            nodes: standard.nodes,
+          },
+          trace,
+        )
+      } catch (error) {
+        logger.warn({ err: error, task: ctx.task_id }, '费曼追问生成失败，已跳过（不影响批改）')
+      }
       await repo.settle()
     })
     return { task_id: task.task_id, task: publicTask(task) }

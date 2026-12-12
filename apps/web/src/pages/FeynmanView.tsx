@@ -41,10 +41,10 @@ export function FeynmanView({ gradeTaskId, onBack }: { gradeTaskId: string; onBa
   const session = view?.session
   return <div className="panel feynman-panel">
     <div className="spread" style={{ marginBottom: 8 }}>
-      <PanelHead eyebrow="Feynman" title="讲给同学听" sub="同学没学过这道题，会用它自己的话追问你" />
+      <PanelHead eyebrow="Feynman" title="自查讲解" sub="用大白话把出错的那一步讲清楚；系统只在后台核对要点，不展示追问原文" />
       <button className="btn btn-sm" onClick={onBack}>返回详情</button>
     </div>
-    <Banner tone="info">{view?.plan_note ?? '固定 2 轮：第 1 轮同学提问，第 2 轮对同一个点补漏重讲。'}
+    <Banner tone="info">{view?.plan_note ?? '固定 2 轮：第 1 轮你自己讲这一步，第 2 轮针对同一个点补漏重讲。'}
       {session?.template_version && <span className="mono"> · {session.template_version}</span>}
     </Banner>
     {error && <Banner tone="err">{error}</Banner>}
@@ -52,11 +52,11 @@ export function FeynmanView({ gradeTaskId, onBack }: { gradeTaskId: string; onBa
     <div className="chat">
       {rounds.map(r => <div key={r.round_id} className="chat-round">
         <div className="round-tag">
-          {r.round_kind === 'ask' ? `第 ${r.idx} 轮 · 同学提问` : `第 ${r.idx} 轮 · 换个说法重讲`}
+          {r.round_kind === 'ask' ? `第 ${r.idx} 轮 · 自查讲解` : `第 ${r.idx} 轮 · 换个说法重讲`}
           {r.probe_type && <Badge tone="neutral">{probeLabel(r.probe_type)}</Badge>}
           {r.jargon_flag && <Badge tone="warn">用术语代替了解释</Badge>}
         </div>
-        <div className="bubble bubble-student"><div className="bubble-name">同学</div><div className="bubble-text">{r.q_text}</div></div>
+        <div className="bubble bubble-student"><div className="bubble-name">本轮要求</div><div className="bubble-text">{roundPrompt(r)}</div></div>
         {r.a_text ? <div className="bubble bubble-me">
           <div className="bubble-name">我</div><div className="bubble-text">{r.a_text}</div>
           {r.score && <div className="score-grid">
@@ -64,9 +64,9 @@ export function FeynmanView({ gradeTaskId, onBack }: { gradeTaskId: string; onBa
               <span key={key as string} className="score-cell">{key} <b>{value}</b></span>)}
             <Badge tone={r.effective_verdict === 'mastered' ? 'ok' : r.effective_verdict === 'partial' ? 'warn' : 'err'}>{VERDICT_TEXT[r.effective_verdict ?? ''] ?? '未判定'}</Badge>
           </div>}
-          {r.gap && <div className="bubble-gap">同学还是没懂：{r.gap}</div>}
+          {r.gap && <div className="bubble-gap">还没讲透：{r.gap}</div>}
         </div> : <div className="answer-box">
-          <textarea className="field" rows={4} value={answer} placeholder="用你自己的话讲给同学听，别用术语糊弄他…" onChange={e => setAnswer(e.target.value)} />
+          <textarea className="field" rows={4} value={answer} placeholder="用你自己的话讲：这一步为什么这么做？依据哪个条件？容易错在哪？" onChange={e => setAnswer(e.target.value)} />
           <div className="row"><button className="btn btn-primary" onClick={() => void submit()} disabled={busy || !answer.trim()}>
             {busy && <Spinner />}{busy ? '评分中…' : '发送讲解'}
           </button></div>
@@ -89,4 +89,11 @@ export function FeynmanView({ gradeTaskId, onBack }: { gradeTaskId: string; onBa
 }
 function probeLabel(value: string): string {
   return ({ counterexample: '反例', boundary: '边界', causality: '因果', transfer: '迁移' } as Record<string, string>)[value] ?? value
+}
+
+/** 追问原文只存台账、不对用户展示：界面统一用固定要求文案 */
+function roundPrompt(r: Round): string {
+  return r.round_kind === 'ask'
+    ? '用你自己的话讲清这道题里你出错的那一步：为什么这么做、依赖哪个条件、容易错在哪。'
+    : '刚才那一点还没讲透，换个说法再讲一遍：先说条件和因果，再给结论，别用术语代替解释。'
 }

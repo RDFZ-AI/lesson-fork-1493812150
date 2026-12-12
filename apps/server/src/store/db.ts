@@ -21,6 +21,10 @@ export interface RecognitionRec extends RecognizeResult {
 export interface GradingRec {
   task_id: string; confirm_id: string; owner_id: string; result: GradeResult
   derivation: { text: string; latex: string | null }[]; created_at: string
+  /** 记录来源：ocr=常规链路；copy=复制错题补做（台账不新增卡片） */
+  source?: 'ocr' | 'copy'
+  /** 复制补做：指向原批改 task_id */
+  copied_from?: string | null
 }
 export interface NoteRec { grade_task_id: string; owner_id: string; note: string; updated_at: string }
 export interface LocateRec { confirm_id: string; owner_id: string; result: LocateResult; created_at: string }
@@ -66,10 +70,25 @@ export interface BatchCandidateRec {
   question_no: string | null; stem_text: string; stem_hash: string; dup_of: string | null; ocr_conf: number; kg: string[]
   state: 'pending' | 'accepted' | 'skipped' | 'merged'; question_id: string | null; created_at: string
 }
+/** 复制错题的一次补做记录（归属原题，不新增错题卡片、不新建复习计划） */
+export interface CopyAttemptRec {
+  copy_id: string; owner_id: string
+  /** 原批改 task_id */
+  grade_task_id: string
+  question_id: string | null; stem: string; knowledge_points: string[]
+  image_id: string | null; steps_count: number; grading: GradeResult | null; created_at: string
+}
+/** 费曼追问：首次批改时生成并存入台账，仅服务端使用（不对用户展示原文） */
+export interface FeynmanProbeRec {
+  probe_id: string; owner_id: string; grade_task_id: string; question_id: string | null
+  probe_text: string; target_error: string; key_idea: string; difficulty: 1 | 2 | 3
+  probe_type: string; source: 'ai' | 'template'; template_id: string | null; created_at: string
+}
 
 type GradeFilter = { labels?: string[]; overall?: string; limit?: number; offset?: number }
 const tables = ['users', 'images', 'tasks', 'recognitions', 'confirmations', 'locates', 'gradings', 'notes',
-  'review_schedules', 'review_attempts', 'feynman_sessions', 'feynman_rounds', 'review_states', 'pdf_records', 'batches', 'batch_candidates']
+  'review_schedules', 'review_attempts', 'feynman_sessions', 'feynman_rounds', 'review_states', 'pdf_records', 'batches', 'batch_candidates',
+  'copy_attempts', 'feynman_probes']
 class Repo {
   private data: any
   private file: string
@@ -187,7 +206,8 @@ class Repo {
       method: r.method, stem_snippet: stemSnippet, source_type: r.provenance.source_type })
   }
   private filteredGradings(owner: string, opts: GradeFilter = {}): any[] {
-    return this.data.gradings.filter((r: any) => r.owner_id === owner)
+    // 复制错题是同一题的一次补做，不新增台账卡片（只在详情页的补做记录里出现）
+    return this.data.gradings.filter((r: any) => r.owner_id === owner && (r.source ?? 'ocr') !== 'copy')
       .filter((r: any) => !opts.labels?.length || opts.labels.includes(r.primary_label))
       .filter((r: any) => !opts.overall || opts.overall === r.overall)
   }
@@ -220,6 +240,10 @@ class Repo {
       review_count: 0, status: 'pending', created_at: nowIso() })
   }
   getSchedule(id: string): ReviewScheduleRec | undefined { return this.byId('review_schedules', 'grade_task_id', id) }
+  listSchedules(owner: string): ReviewScheduleRec[] {
+    return this.data.review_schedules.filter((r: ReviewScheduleRec) => r.owner_id === owner)
+      .sort((a: ReviewScheduleRec, b: ReviewScheduleRec) => a.due_at.localeCompare(b.due_at))
+  }
   listDueSchedules(owner: string, before: string): ReviewScheduleRec[] {
     return this.data.review_schedules.filter((r: ReviewScheduleRec) => r.owner_id === owner && r.due_at <= before && r.status !== 'paused')
       .sort((a: ReviewScheduleRec, b: ReviewScheduleRec) => a.due_at.localeCompare(b.due_at)).slice(0, 200)
@@ -270,6 +294,28 @@ class Repo {
   updateCandidate(id: string, patch: Partial<BatchCandidateRec>) {
     const row = this.byId('batch_candidates', 'cand_id', id)
     if (row) this.patch('batch_candidates', 'cand_id', id, { state: patch.state ?? row.state, question_id: patch.question_id ?? row.question_id })
+  }
+  insertCopyAttempt(rec: CopyAttemptRec) {
+    this.tx(() => {
+      const i = this.data.copy_attempts.findIndex((r: CopyAttemptRec) => r.copy_id === rec.copy_id)
+      if (i >= 0) this.data.copy_attempts[i] = { ...rec }
+      else this.data.copy_attempts.push({ ...rec })
+    })
+  }
+  getCopyAttempt(id: string): CopyAttemptRec | undefined { return this.byId('copy_attempts', 'copy_id', id) }
+  listCopyAttempts(owner: string, gradeTaskId: string): CopyAttemptRec[] {
+    return this.data.copy_attempts
+      .filter((r: CopyAttemptRec) => r.owner_id === owner && r.grade_task_id === gradeTaskId)
+      .sort((a: CopyAttemptRec, b: CopyAttemptRec) => b.created_at.localeCompare(a.created_at))
+  }
+  insertProbe(rec: FeynmanProbeRec) { this.tx(() => this.data.feynman_probes.push({ ...rec })) }
+  listProbes(owner: string, gradeTaskId: string): FeynmanProbeRec[] {
+    return this.data.feynman_probes
+      .filter((r: FeynmanProbeRec) => r.owner_id === owner && r.grade_task_id === gradeTaskId)
+      .sort((a: FeynmanProbeRec, b: FeynmanProbeRec) => a.created_at.localeCompare(b.created_at))
+  }
+  hasProbes(owner: string, gradeTaskId: string): boolean {
+    return this.data.feynman_probes.some((r: FeynmanProbeRec) => r.owner_id === owner && r.grade_task_id === gradeTaskId)
   }
 }
 

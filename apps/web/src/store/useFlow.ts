@@ -76,6 +76,7 @@ const EMPTY: FlowState = {
   stageText: '',
   redoOf: null,
   reviewResult: null,
+  pendingCrop: null,
 }
 
 export interface FlowState {
@@ -98,6 +99,8 @@ export interface FlowState {
   error: FlowError | null
   edits: EditLog[]
   stageText: string
+  /** 已选好但还没框选的原图；为空表示无待处理文件 */
+  pendingCrop: { file: File; isExam: boolean } | null
   /** 复做模式：不为空时，确认后提交到 ⑤ 的分步判题，而不是再次首次批改 */
   redoOf: string | null
   reviewResult: any | null
@@ -138,13 +141,13 @@ export function useFlow() {
   /* ------------------------------ 选图 / 上传 ------------------------------ */
 
   const doUpload = useCallback(
-    async (prepared: PreparedImage, sampleId: string | null, isExam: boolean) => {
+    async (prepared: PreparedImage, sampleId: string | null, isExam: boolean, cropped = false) => {
       patch({ uploading: true, uploadPct: 0, error: null })
       try {
         const meta = (await api.upload(
           prepared.blob,
           prepared.name,
-          { sampleId, phash: prepared.phash, isExam },
+          { sampleId, phash: prepared.phash, isExam, cropped },
           (pct) => patch({ uploadPct: pct }),
         )) as UploadMeta
         try {
@@ -154,6 +157,7 @@ export function useFlow() {
           meta.image_src = ''
         }
         patch({
+          pendingCrop: null,
           uploadMeta: meta,
           uploading: false,
           uploadPct: 100,
@@ -190,23 +194,26 @@ export function useFlow() {
         })
         return
       }
-      try {
-        const prepared = await prepareImage(file)
-        preparedRef.current = prepared
-        patch({ prepared, isExam, sampleId: null, uploadMeta: null })
-        await doUpload(prepared, null, isExam)
-      } catch (e) {
-        patch({
-          error: {
-            title: '照片处理失败',
-            detail: e instanceof Error ? e.message : '无法读取该图片',
-            hint: '请换一张 JPG/PNG 图片重试',
-          },
-        })
-      }
+      // 先进入框选步骤：用户确认范围并摆正后才上传（见 applyCrop）
+      patch({ pendingCrop: { file, isExam }, error: null, uploadMeta: null, prepared: null })
     },
-    [doUpload, patch],
+    [patch],
   )
+
+  /** 框选完成 → 裁切/旋转 → 上传 */
+  const applyCrop = useCallback(
+    async (prepared: PreparedImage) => {
+      const isExam = state.pendingCrop?.isExam ?? state.isExam
+      preparedRef.current = prepared
+      patch({ prepared, sampleId: null, uploadMeta: null, isExam })
+      await doUpload(prepared, null, isExam, true)
+    },
+    [doUpload, patch, state.pendingCrop, state.isExam],
+  )
+
+  const cancelCrop = useCallback(() => {
+    patch({ pendingCrop: null, prepared: null, error: null })
+  }, [patch])
 
   const pickSample = useCallback(
     async (sampleId: string, imageUrlPath: string, isExam: boolean) => {
@@ -614,6 +621,8 @@ export function useFlow() {
     clearError,
     startRedo,
     hydrateFromTask,
+    applyCrop,
+    cancelCrop,
   }
 }
 

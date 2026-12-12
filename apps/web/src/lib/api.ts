@@ -51,13 +51,15 @@ async function completeTask(path: string, body: unknown): Promise<{ task_id: str
 }
 export const api = {
   meta: () => request<Meta>('/meta'),
-  upload(file: Blob, filename: string, opts: { sampleId?: string | null; phash: string; isExam: boolean }, onProgress?: (pct: number) => void): Promise<any> {
+  upload(file: Blob, filename: string, opts: { sampleId?: string | null; phash: string; isExam: boolean; cropped?: boolean }, onProgress?: (pct: number) => void): Promise<any> {
     const epoch = identityVersion(), signal = identitySignal()
     return new Promise((resolve, reject) => {
       const form = new FormData()
       if (opts.sampleId) form.append('sample_id', opts.sampleId)
       form.append('phash', opts.phash)
       form.append('is_exam_question', String(opts.isExam))
+      // 客户端已框选/旋转：服务端据此留痕（不做二次裁切）
+      if (opts.cropped) form.append('cropped', 'true')
       form.append('file', file, filename)
       const xhr = new XMLHttpRequest()
       xhr.open('POST', lessonUrl('api/uploads' + (opts.sampleId ? `?sample_id=${encodeURIComponent(opts.sampleId)}` : '')))
@@ -122,6 +124,24 @@ export const api = {
     const result = await request<{ url: string; expires_in: number }>(`/images/${encodeURIComponent(id)}/sign`)
     return { ...result, url: lessonUrl(result.url) }
   },
+  /** 复制错题：题干与标准解由服务端带出，只需补新步骤 */
+  copyRecord: (taskId: string) =>
+    request<{
+      copy_id: string
+      grade_task_id: string
+      stem: string
+      knowledge_points: string[]
+      source: any
+      method: string
+      node_count: number
+      notice: string
+    }>(`/records/${encodeURIComponent(taskId)}/copy`, { method: 'POST' }),
+  copySubmit: (copyId: string, steps: { text: string; latex: string | null }[], student_note = '') =>
+    request<{ copy_id: string; grade_task_id: string; task_id: string; grading: any; copy_count: number }>(
+      `/copies/${encodeURIComponent(copyId)}/submit`,
+      { method: 'POST', body: JSON.stringify({ steps, student_note }) },
+    ),
+  exportData: () => request<any>('/export'),
 }
 export interface RecordItem {
   task_id: string; created_at: string; overall: 'correct' | 'partial' | 'wrong' | 'unjudged'; primary_label: string | null
