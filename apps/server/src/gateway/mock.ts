@@ -1,5 +1,5 @@
 import { SAMPLE_MAP, blockBBox, blockOf, type Sample } from '../bank/samples'
-import { QUESTION_MAP } from '../bank/questions'
+import { questionMap } from '../bank/questions'
 import type {
   OcrBlock,
   OcrOutput,
@@ -110,7 +110,7 @@ export function mockReasonSolution(sampleId: string): {
   nodes: SolutionNode[]
 } {
   const qid = FALLBACK_MAP[sampleId]
-  const q = qid ? QUESTION_MAP.get(qid) : undefined
+  const q = qid ? questionMap().get(qid) : undefined
   if (!q) {
     // 没有对应题目的样本（理论上不会发生）：明确抛错而不是编造一份解
     throw new Error('MOCK_NO_REASON_SAMPLE')

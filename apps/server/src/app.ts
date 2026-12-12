@@ -11,6 +11,7 @@ import reviewRoutes from './routes/review'
 import feynmanRoutes from './routes/feynman'
 import ledgerRoutes from './routes/ledger'
 import asrRoutes from './routes/asr'
+import adminBankRoutes from './routes/admin-bank'
 
 /**
  * 只负责装配 Fastify 实例：中间件、错误映射、路由。
@@ -51,6 +52,7 @@ export async function buildApp(opts: { logger?: boolean | object } = {}): Promis
   await app.register(feynmanRoutes)
   await app.register(ledgerRoutes)
   await app.register(asrRoutes)
+  await app.register(adminBankRoutes)
   await app.ready()
 
   return app

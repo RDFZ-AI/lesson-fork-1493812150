@@ -1,4 +1,4 @@
-import { QUESTIONS } from '../bank/questions'
+import { allQuestions } from '../bank/questions'
 import { SAMPLE_MAP } from '../bank/samples'
 import { call, type CallTrace } from '../gateway'
 import { similarity } from '../lib/similarity'
@@ -19,7 +19,7 @@ export async function locateQuestion(
   trace: CallTrace[],
 ): Promise<LocateResult> {
   const stemText = recognize.channel_ocr.stem.map((b) => b.text).join('')
-  const ranked = QUESTIONS.map((q) => ({
+  const ranked = allQuestions().map((q) => ({
     q,
     score: Number(similarity(stemText, q.stem_plain).toFixed(3)),
   })).sort((a, b) => b.score - a.score)

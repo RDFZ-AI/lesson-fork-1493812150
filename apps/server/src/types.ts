@@ -200,6 +200,13 @@ export interface Question {
   review_status?: 'new' | 'learning' | 'reviewing' | 'mastered'
   created_at?: string
   updated_at?: string
+  /** 题库导入：顶层答案（题库规范 v1.2 字段，站点渲染用 standard_solution.answer） */
+  answer?: string
+  /** 题库导入：英文错因枚举原值（error_labels 已映射为中文七类） */
+  error_labels_raw?: string[]
+  schema_version?: string
+  /** 题库导入：弃用标记（不物理删除） */
+  status?: 'active' | 'archived'
 }
 
 /** 题库规范 v1.1 §4.4：一个 topic 对应讲义一个连续单元 */
