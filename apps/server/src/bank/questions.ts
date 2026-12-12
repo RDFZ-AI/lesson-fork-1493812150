@@ -3,7 +3,7 @@ import { BUILTIN_MAP, BUILTIN_QUESTIONS } from './builtin'
 import { bankQuestionsFresh, bankStatus, type BankStatus } from './loader'
 
 /**
- * 题库入口：站内演示题（builtin，M-DEMO-*）+ 导入题库（BANK_FILE，761 题）。
+ * 题库入口：站内演示题（builtin，M-DEMO-*）+ 导入题库（BANK_FILE，当前 937 题）。
  *
  * 注意：不要在这里导出「快照常量」——导入/回滚后题库会重载，
  * 所有调用方都必须走函数取值，否则会读到旧数据。
