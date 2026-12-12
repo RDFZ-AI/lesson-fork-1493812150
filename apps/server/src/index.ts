@@ -1,45 +1,11 @@
-import Fastify from 'fastify'
-import multipart from '@fastify/multipart'
+import { buildApp } from './app'
 import { runtime, lessonRequests } from './host'
 import { withRepository, closeRepositories } from './store/db'
 import { requireUser } from './auth'
 import { ApiError } from './lib/errors'
 import { logger } from './lib/logger'
-import authRoutes from './routes/auth'
-import metaRoutes from './routes/meta'
-import flowRoutes from './routes/flow'
-import recordRoutes from './routes/records'
-import modelRoutes from './routes/models'
-import reviewRoutes from './routes/review'
-import feynmanRoutes from './routes/feynman'
-import ledgerRoutes from './routes/ledger'
-import asrRoutes from './routes/asr'
 
-const app = Fastify({ logger, bodyLimit: 16 * 1024 * 1024, disableRequestLogging: true })
-await app.register(multipart, { limits: { fileSize: 12 * 1024 * 1024, files: 1 } })
-app.setErrorHandler((error, _req, reply) => {
-  if (error instanceof ApiError) {
-    if (error.retryAfter) reply.header('Retry-After', String(error.retryAfter))
-    reply.code(error.status).send({ error: { code: error.code, message: error.message, hint: error.hint ?? null } })
-    return
-  }
-  if (error.statusCode === 413) {
-    reply.code(413).send({ error: { code: 'FILE_TOO_LARGE', message: '图片超过大小限制' } })
-    return
-  }
-  logger.error({ err: error }, 'unhandled error')
-  reply.code(500).send({ error: { code: 'INTERNAL', message: '服务内部错误，请重试' } })
-})
-await app.register(authRoutes)
-await app.register(metaRoutes)
-await app.register(flowRoutes)
-await app.register(recordRoutes)
-await app.register(modelRoutes)
-await app.register(reviewRoutes)
-await app.register(feynmanRoutes)
-await app.register(ledgerRoutes)
-await app.register(asrRoutes)
-await app.ready()
+const app = await buildApp()
 
 function json(value: unknown, status = 200) {
   return Response.json(value, { status, headers: { 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } })

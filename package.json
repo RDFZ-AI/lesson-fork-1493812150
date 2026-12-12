@@ -30,7 +30,8 @@
     "test:full": "tsx scripts/qa-full-loop.ts",
     "test:bench": "tsx scripts/bench-store.ts",
     "test:identity": "tsx scripts/qa-identity.ts",
-    "test:identity:host": "tsx scripts/qa-identity-host.ts"
+    "test:identity:host": "tsx scripts/qa-identity-host.ts",
+    "test:bank:host": "tsx scripts/qa-bank-host.ts"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
