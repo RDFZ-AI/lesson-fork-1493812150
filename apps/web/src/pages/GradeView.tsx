@@ -4,6 +4,7 @@ import { api } from '../lib/api'
 import { Tex } from '../components/Tex'
 import { Badge, Banner, ConfidenceMeter, PanelHead, Spinner } from '../components/ui'
 import type { GradeResult } from '../lib/types'
+import { exportSinglePdf } from '../lib/pdf'
 
 export function GradeView({ flow, onFeynman, onRedo }: { flow: FlowApi; onFeynman?: (id: string) => void; onRedo?: (id: string) => void }) {
   const { state } = flow
@@ -15,6 +16,25 @@ export function GradeView({ flow, onFeynman, onRedo }: { flow: FlowApi; onFeynma
   const [note, setNote] = useState(grade.student_free_note ?? '')
   const [saving, setSaving] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
   const [noteError, setNoteError] = useState<string | null>(null)
+  const [pdfBusy, setPdfBusy] = useState(false)
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null)
+
+  async function exportPdf() {
+    setPdfBusy(true)
+    setPdfNotice(null)
+    try {
+      const outcome = await exportSinglePdf(grade.task_id)
+      setPdfNotice(
+        outcome.degraded
+          ? '已生成可打印页面（当前环境未装 Chrome/Edge，服务端降级为 HTML），可用浏览器打印成 PDF。'
+          : `PDF 已生成${outcome.record.pages ? ` · ${outcome.record.pages} 页` : ''}，下载已开始。`,
+      )
+    } catch (e) {
+      setPdfNotice(e instanceof Error ? e.message : '导出失败')
+    } finally {
+      setPdfBusy(false)
+    }
+  }
 
   const el = grade.error_localization
   const isCorrect = grade.overall === 'correct'
@@ -59,7 +79,17 @@ export function GradeView({ flow, onFeynman, onRedo }: { flow: FlowApi; onFeynma
           {locate?.hit ? `题库命中 · ${locate.question_id}` : '题库未命中 · 模型独立解答'}
         </Badge>
         {grade.provenance.source_type === 'model_solution' && <Badge tone="warn">非题库原题</Badge>}
+        <button
+          className="btn btn-sm"
+          style={{ marginLeft: 'auto' }}
+          disabled={pdfBusy}
+          onClick={() => void exportPdf()}
+        >
+          {pdfBusy ? <Spinner /> : null}
+          {pdfBusy ? '生成中…' : '导出本页 PDF'}
+        </button>
       </div>
+      {pdfNotice && <Banner tone="info">{pdfNotice}</Banner>}
 
       {!locate?.hit && (
         <Banner tone="warn">

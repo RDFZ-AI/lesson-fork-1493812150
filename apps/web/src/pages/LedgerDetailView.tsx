@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { Badge, Banner, PanelHead, Spinner } from '../components/ui'
 import { MathMaybe, RichText, Tex } from '../components/Tex'
+import { exportSinglePdf } from '../lib/pdf'
 
 const STATE_TEXT: Record<string, { label: string; tone: 'ok' | 'warn' | 'neutral' }> = {
   mastered: { label: '已掌握', tone: 'ok' },
@@ -28,6 +29,9 @@ export function LedgerDetailView({
   const [data, setData] = useState<any>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [pdfBusy, setPdfBusy] = useState(false)
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null)
+  const [pdfError, setPdfError] = useState<string | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -42,6 +46,24 @@ export function LedgerDetailView({
       alive = false
     }
   }, [gradeTaskId])
+
+  async function exportPdf() {
+    setPdfBusy(true)
+    setPdfError(null)
+    setPdfNotice(null)
+    try {
+      const outcome = await exportSinglePdf(gradeTaskId)
+      setPdfNotice(
+        outcome.degraded
+          ? '已生成可打印页面（当前环境未装 Chrome/Edge，服务端降级为 HTML），可直接用浏览器打印成 PDF。'
+          : `已生成 PDF${outcome.record.pages ? ` · ${outcome.record.pages} 页` : ''}，下载已开始。`,
+      )
+    } catch (e) {
+      setPdfError(e instanceof Error ? e.message : '导出失败，请重试')
+    } finally {
+      setPdfBusy(false)
+    }
+  }
 
   if (loading) {
     return (
@@ -198,7 +220,13 @@ export function LedgerDetailView({
         <button className="btn" onClick={onFeynman}>
           讲给同学听
         </button>
+        <button className="btn" onClick={() => void exportPdf()} disabled={pdfBusy}>
+          {pdfBusy ? <Spinner /> : null}
+          {pdfBusy ? '生成中…' : '导出 PDF'}
+        </button>
       </div>
+      {pdfNotice && <Banner tone="info">{pdfNotice}</Banner>}
+      {pdfError && <Banner tone="err">{pdfError}</Banner>}
     </div>
   )
 }

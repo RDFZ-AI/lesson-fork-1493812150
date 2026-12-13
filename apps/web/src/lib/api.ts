@@ -142,6 +142,56 @@ export const api = {
       { method: 'POST', body: JSON.stringify({ steps, student_note }) },
     ),
   exportData: () => request<any>('/export'),
+
+  /* ------------------------------- PDF 归档 ------------------------------- */
+
+  pdfSingle: (gradeTaskId: string) =>
+    request<PdfRecordView>('/pdf/single', { method: 'POST', body: JSON.stringify({ grade_task_id: gradeTaskId }) }),
+
+  pdfBundle: (payload: { grade_task_ids?: string[]; labels?: string[]; days?: number; limit?: number }) =>
+    request<PdfRecordView>('/pdf/bundle', { method: 'POST', body: JSON.stringify(payload) }),
+
+  pdfMeta: (pdfId: string) => request<PdfRecordView>(`/pdf/${encodeURIComponent(pdfId)}/meta`),
+
+  pdfRetry: (pdfId: string) =>
+    request<PdfRecordView>(`/pdf/${encodeURIComponent(pdfId)}/retry`, { method: 'POST', body: '{}' }),
+
+  /**
+   * 下载归档文件：必须走 fetch + blob。
+   * 本仓库的身份由宿主以同源 Cookie / 请求上下文提供，`<a href>` 直接跳转不会带上必要的同源凭证，
+   * 且无法复用身份变化（切账号）的中断逻辑。
+   */
+  async pdfDownload(pdfId: string, filename: string): Promise<void> {
+    const epoch = identityVersion()
+    const signal = identitySignal()
+    const response = await fetch(lessonUrl(`api/pdf/${encodeURIComponent(pdfId)}`), {
+      cache: 'no-store',
+      credentials: 'same-origin',
+      signal,
+    })
+    signal.throwIfAborted()
+    if (epoch !== identityVersion()) throw new ApiError(409, 'IDENTITY_CHANGED', '身份已变化，请重新操作')
+    if (!response.ok) throw await parseError(response)
+    const blob = await response.blob()
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = filename
+    anchor.click()
+    setTimeout(() => URL.revokeObjectURL(url), 4000)
+  },
+}
+
+export interface PdfRecordView {
+  pdf_id: string
+  status: 'ok' | 'html_only' | 'rendering' | 'failed' | 'deleted'
+  kind: 'single' | 'bundle'
+  scope_count: number
+  pages: number | null
+  bytes: number | null
+  generated_at: string
+  degraded: boolean
+  error: string | null
 }
 export interface RecordItem {
   task_id: string; created_at: string; overall: 'correct' | 'partial' | 'wrong' | 'unjudged'; primary_label: string | null

@@ -60,8 +60,8 @@ export function SettingsPanel({ open, onClose, user, onLogout }: {
         </>}
       </section>
       <section><div className="field-label">本轮范围</div><div className="hint" style={{ lineHeight: 1.8 }}>
-        拍照上传、双通道识别、回显确认、题目定位、首次批改、艾宾浩斯复习、费曼重讲及错题台账。
-        PDF 归档、整卷导入和同类题推荐尚未开放。
+        拍照上传、双通道识别、回显确认、题目定位、首次批改、艾宾浩斯复习、费曼重讲、错题台账及 PDF 归档。
+        整卷导入和同类题推荐尚未开放。
       </div></section>
       <section>
         <div className="spread" style={{ marginBottom: 8 }}>
