@@ -2,11 +2,11 @@
 
 > 拍一张错题照片，走完「识别 → 确认 → 定位 → 诊断 → 复习 → 重讲」的完整闭环。
 
-[![version](https://img.shields.io/badge/version-0.4.3-8a4b2a)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.4.4-8a4b2a)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-2f6f4e)](LICENSE)
 [![node](https://img.shields.io/badge/node-%E2%89%A520-3c6e9f)](package.json)
 
-**当前版本：V0.4.3（同步版）**（rdfz.ai 互动课件集成版；业务能力与独立站 `v0.4.3` 对齐）
+**当前版本：V0.4.4（同步版）**（rdfz.ai 互动课件集成版；业务能力与独立站 `v0.4.4` 对齐，含 PDF 归档）
 
 > **这是集成仓，不是独立站。** 本仓库面向 rdfz.ai 课件运行时：
 > 身份由宿主注入（`sessionUser`），没有邮箱登录、注册与自建令牌，
@@ -63,12 +63,13 @@
 | 题库 | 数据文件 + 导入/回滚 | `BANK_FILE` 存放（当前 937 题），预检/提交/回滚全程可审计；`/api/admin/bank/*` 用 `ADMIN_TOKEN` 鉴权 |
 | 复制错题 | 同题新作答 | 题干带出、只补步骤、沿用本题标准解；不新增台账卡片与复习计划 |
 | 数据导出 | 带走自己的记录 | `GET /api/export`，只导本人数据；图片仍按宿主身份鉴权，导出不含追问原文与密钥 |
+| ⑦ PDF 归档 | 单题导出 / 勾选合订 | 服务端渲染 A4 归档：封面 + 错因与掌握态统计 + 逐题（原图缩略、学生步骤、首错步高亮、标准骨架、完整推导、答案、判定依据、讲解结论、复习记录）+ 免责声明；公式转 MathML，不依赖 KaTeX 字体；同内容按 `content_hash` 复用，不重复渲染；无渲染器时降级为可打印 HTML |
 | ⑮ 台账 | 三态 + 七类错因筛选 | 已掌握 / 待加强 / 未判定；支持复习、检验、详情联动、补做记录 |
 | 语音 | 录音转写 | `MediaRecorder` ≤60s → ASR → 回填可编辑文本 |
 | 身份 | 宿主注入，无自建账号 | 所有查询按 `owner_id`（`platform:[kind,schoolId,studentId]`）隔离 |
 | PWA | 应用外壳缓存 | Service Worker 只缓存静态外壳，`/api` 一律绕过 |
 
-**尚未实现**：⑦ PDF 归档、⑭ 整卷批量导入、双路检索互校、家长/学生多档案、F1 跨端同步（协议依赖 `questions` 表与可吊销 refresh，见「已知限制」）。对应入口在界面中置灰，不以静态页充数。
+**尚未实现**：⑭ 整卷批量导入、双路检索互校、家长/学生多档案、F1 跨端同步（协议依赖 `questions` 表与可吊销 refresh，见「已知限制」）。同类题推荐入口在界面中置灰，不以静态页充数。
 
 ## 与独立站的能力对齐（P0–P3）
 
@@ -80,6 +81,7 @@
 | P1 | 题库数据化（`BANK_FILE`）、批量导入/回滚、`/api/admin/bank/*`、937 题入库 | ✅ 已完成 |
 | P2 | 拍摄框选（`CropStep` + `cropToPrepared`）、服务端 `normalizeForVision`、视觉 JSON 加固、费曼追问预生成 | ✅ 已完成 |
 | P3 | 数据导出（`/api/export`）、复制错题（`/api/records/:id/copy` + `/api/copies/:id/submit`） | ✅ 已完成 |
+| P4 | PDF 归档：`modules/pdf/{math,model,template,render}` + `routes/pdf.ts`；批改页 / 台账详情 / 台账合订三处入口 | ✅ 已完成（v0.4.4） |
 
 **明确不迁移**（与宿主身份模型冲突）：
 
@@ -282,6 +284,13 @@ python -m pip install sympy antlr4-python3-runtime==4.11
 | `MODEL_EXAM_POLICY` | `block` | 真题不送生成式模型 |
 | `FEYNMAN_TEMPLATE_VERSION` | `feynman-tpl-2.0.0` | 与问句一起落库 |
 | `BANK_FILE` | `assets/bank/questions.json` | 题库数据文件（公共资产，随代码入库，不按学生分作用域）；缺失时降级为 8 道内置演示题 |
+| `PDF_RENDERER` | `chrome` | `chrome`=用本机 Chrome/Edge 出真 PDF；`html`=只产可打印 HTML |
+| `PDF_CHROME_PATH` | 空 | 显式指定浏览器可执行文件；空则按 Edge/Chrome 常见路径探测 |
+| `PDF_FONT_FAMILY` | 微软雅黑 / 苹方 / Noto | 归档正文字体族 |
+| `PDF_TIMEOUT_SEC` | `30` | 单次渲染超时 |
+| `PDF_MAX_ITEMS` | `50` | 单份合订最多题数 |
+| `PDF_QUOTA_PER_HOUR` | `10` | 每人每小时生成次数上限 |
+| `PDF_INCLUDE_IMAGES` | `1` | 是否内嵌学生原图缩略图（`0` 关闭） |
 | `ADMIN_TOKEN` | 空 | `/api/admin/bank/*` 的调用令牌；未配置时该组接口返回 503 |
 | `BANK_IMPORT_DIR` | `data/bank/inbox` | 题库导入的路径白名单，导入文件必须在此目录内 |
 | `BANK_BACKUP_DIR` | `data/bank/backups` | 导入前自动备份的落点 |
@@ -328,6 +337,7 @@ pnpm run test:identity:host    # 身份契约在宿主下的 13 条断言
 pnpm run test:bank:host        # 题库加载、列表、状态（12 条）
 pnpm run test:bank:import      # 导入预检/提交/回滚（9 条）
 pnpm run test:capture:copy     # 框选预处理、追问预生成、导出、复制错题、交叉隔离（30 条）
+pnpm run test:pdf              # PDF 归档：内容/合规/自包含/幂等/合订/越权/降级/配额（32 条）
 ```
 
 CI（GitHub Actions）在每次 push / PR 时执行 `pnpm install --frozen-lockfile → typecheck → build → check:secrets`；需要模型密钥的用例不在 CI 中运行。
@@ -347,7 +357,8 @@ CI（GitHub Actions）在每次 push / PR 时执行 `pnpm install --frozen-lockf
 1. **OCR 精度**：DeepSeek-OCR 对上下标与 `lg/log` 易误读，且不返回 bbox；双通道互校会降级为"仅手写"。必须保留人工确认。详见 [OCR 替换验证](docs/ocr-replacement-verification.md)。
 2. **题库规模**：内置 8 道演示题，用于跑通闭环，不是完整题库。
 3. **单档案**：暂不支持家长/学生多档案切换。
-4. **未实现**：⑦ PDF 归档、⑭ 整卷批量导入、双路检索互校、F1 跨端同步。
+4. **未实现**：⑭ 整卷批量导入、双路检索互校、F1 跨端同步、同类题推荐。
+4b. **PDF 依赖本机浏览器**：`PDF_RENDERER=chrome` 时需要 Chrome/Edge；找不到时降级为可打印 HTML（`status=html_only`），界面会明示。产物落在各学生数据作用域的 `<dataRoot>/pdf/` 下，归档不含追问原文与模型密钥。
 5. **F1 未落地的原因**：同步协议需要 `questions.row_version/updated_at` 作为下行变更源，而题库是代码常量；设备远程登出需要可吊销的 refresh，当前是无状态 JWT。两者都会改动认证与题库模型，超出本轮「不改主逻辑」的边界。
 6. **连拍只取一张**：F3 的页内取景可连拍并选一张继续，多页批量提交要等 ⑭ 落地；未选中的帧只留在内存，不落库。
 7. **样本覆盖**：自动化验证基于合成图，真实拍照的倾斜、阴影、折痕尚未纳入回归。

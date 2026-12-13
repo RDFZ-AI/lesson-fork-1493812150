@@ -2,6 +2,39 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.4.4] - 2026-12-13
+
+与独立站 `v0.4.4` 的能力同步版：**新增 PDF 归档**，实现与独立站同源同语义，其余能力保持不变。
+
+### 新增：PDF 归档
+
+- **服务端**：新增 `apps/server/src/modules/pdf/`
+  - `math.ts`：LaTeX → **MathML**（`katex` 的 `output:'mathml'`），不依赖 KaTeX 字体文件，无头浏览器里公式不走样；katex 不可用时降级等宽原文。
+  - `model.ts`：把批改记录装配成纯数据（封面信息、错因与掌握态统计、逐题步骤/骨架/推导/讲解结论/复习记录），原图缩略图压到 900px 内嵌。
+  - `template.ts`：自包含 A4 HTML（内联 CSS/MathML/data URI 图片，无外部资源），只用块级元素与表格保证打印一致。
+  - `render.ts`：动态 `import('puppeteer-core')` + 本机浏览器打印；找不到浏览器/超时/报错一律降级为可打印 HTML（`status=html_only`），不抛 500；`content_hash` 剔除 `generatedAt` 后计算，同内容复用同一 `pdf_id`。
+- **接口**：新增 `routes/pdf.ts`，注册 `POST /api/pdf/single`、`POST /api/pdf/bundle`、`GET /api/pdf/:id`（下载）、`GET /api/pdf/:id/meta`、`POST /api/pdf/:id/retry`、`DELETE /api/pdf/:id`（软删）。下载按宿主身份重新鉴权，URL 不携带凭证；每人每小时 `PDF_QUOTA_PER_HOUR`（默认 10）次，同一学生的生成请求串行化。
+- **前端**：批改页「导出本页 PDF」、台账详情「导出 PDF」、台账勾选「合订 PDF（N 题）」/未勾选时「按筛选导出 PDF」；下载走 `fetch` 取 blob（宿主身份下 `<a href>` 不带同源凭证）。设置面板与本轮范围说明同步为已开放。
+- **数据作用域**：产物按学生隔离，落在 `<dataRoot>/pdf/`（新增 `getPdfDir()`）；`findPdfByHash` 同时认 `ok` 与 `html_only`，降级模式下重复点击也不反复重渲染。
+- **依赖**：`katex` 正式声明进 `apps/server`（此前只在 web，pnpm 不做跨包提升，CI 干净环境会解析失败），锁文件同步 +3 行。
+
+### 能力开关与文档
+
+- `meta.features.pdf_archive` 由 `false` 改为 `true`。
+- README：版本与功能表更新（新增 ⑦ PDF 归档行）、能力对齐表补 P4、环境变量补 `PDF_*`、测试命令补 `test:pdf`、已知限制补「PDF 依赖本机浏览器 + 降级说明」。
+- `docs/identity-provider.md` 的「已对齐能力清单」补 PDF 一行。
+
+### 测试
+
+- 新增 `scripts/qa-pdf-host.ts`（`pnpm run test:pdf`，32 条断言）：内容模型、HTML 内容、合规（不含追问原文）、自包含、HTTP 单题导出与下载、幂等、合订与筛选、越权、软删除、降级、配额、产物按作用域落盘。
+- 回归：`test:pdf` 32/32、`test:capture:copy` 30/30、`test:bank:host` 12/12、`test:bank:import` 9/9、`test:identity` 6/6、`test:identity:host` 13/13、`qa-locate`（`bank_size 945`）、`typecheck` / `web tsc` / 双端 build / `check:secrets` 全绿。
+
+### 与独立站的差异
+
+- **不迁移**：`websearch.ts` / `agent.ts`（宿主不出网、不持密钥，题库未命中只给模型自解）；`TermsGate`（合规由宿主负责）。
+- **渲染器**：与独立站一致采用动态 import，不写进 `apps/server` 依赖；宿主环境没装浏览器时自动降级，功能可用只是少了服务端排版。
+- **版本标记**：本仓独立打 `v0.4.4`，与独立站 `v0.4.4` 同号但各自建 tag，代码不同源。
+
 ## [0.4.3] - 2026-12-12
 
 与独立站 `v0.4.3` 的能力同步版：按《A → B 能力迁移方案》完成 P2（拍摄、视觉、费曼）与 P3（导出、复制），题库（P1）已在上一版落地。

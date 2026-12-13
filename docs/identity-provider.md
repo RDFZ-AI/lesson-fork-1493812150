@@ -91,5 +91,6 @@ DATA_DIR=.qa/identity PROVIDER_MODE=mock pnpm exec tsx scripts/qa-identity.ts
 | 费曼追问预生成 | `feynman_probes` + 模板兜底 | 同左，原文一律不下发 | P2（v0.4.3） |
 | 数据导出 | `GET /api/export` | 同左（图片走宿主鉴权） | P3（v0.4.3） |
 | 复制错题 | `/api/records/:id/copy` + `/api/copies/:id/submit` | 同左（不新增台账卡片） | P3（v0.4.3） |
+| PDF 归档 | `modules/pdf` + `routes/pdf.ts`（单题/合订/降级/幂等/配额） | 同左；产物按 `dataRoot` 隔离，下载按宿主身份鉴权 | P4（v0.4.4） |
 | 未命中联网取证 / 自解自检 | `websearch.ts` / `agent.ts` | **不迁移**（宿主不出网、不持密钥） | — |
 | 用户协议勾选 | `TermsGate` + `/api/legal/terms` | **不迁移**（宿主负责合规） | — |
