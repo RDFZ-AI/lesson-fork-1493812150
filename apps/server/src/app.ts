@@ -12,6 +12,7 @@ import feynmanRoutes from './routes/feynman'
 import ledgerRoutes from './routes/ledger'
 import asrRoutes from './routes/asr'
 import exportRoutes from './routes/export'
+import pdfRoutes from './routes/pdf'
 import adminBankRoutes from './routes/admin-bank'
 
 /**
@@ -54,6 +55,7 @@ export async function buildApp(opts: { logger?: boolean | object } = {}): Promis
   await app.register(ledgerRoutes)
   await app.register(asrRoutes)
   await app.register(exportRoutes)
+  await app.register(pdfRoutes)
   await app.register(adminBankRoutes)
   await app.ready()
 

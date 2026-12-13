@@ -282,7 +282,9 @@ class Repo {
   insertPdf(rec: PdfRecordRec) { this.put('pdf_records', 'pdf_id', rec) }
   getPdf(id: string, owner: string): PdfRecordRec | undefined { return this.data.pdf_records.find((r: PdfRecordRec) => r.pdf_id === id && r.owner_id === owner) }
   findPdfByHash(owner: string, hash: string): PdfRecordRec | undefined {
-    return this.data.pdf_records.filter((r: PdfRecordRec) => r.owner_id === owner && r.content_hash === hash && r.status === 'ok')
+    // ok 与 html_only 都算「已有产物」：降级模式下重复点击也不该反复重渲染
+    return this.data.pdf_records.filter((r: PdfRecordRec) => r.owner_id === owner && r.content_hash === hash
+      && (r.status === 'ok' || r.status === 'html_only'))
       .sort((a: PdfRecordRec, b: PdfRecordRec) => b.generated_at.localeCompare(a.generated_at))[0]
   }
   listPdfs(owner: string): PdfRecordRec[] { return this.data.pdf_records.filter((r: PdfRecordRec) => r.owner_id === owner).sort((a: PdfRecordRec, b: PdfRecordRec) => b.generated_at.localeCompare(a.generated_at)).slice(0, 50) }
