@@ -1,7 +1,7 @@
 {
   "name": "cuoti-feynman-mvp",
   "private": true,
-  "version": "0.4.4",
+  "version": "0.4.5",
   "type": "module",
   "description": "错题本 · rdfz.ai 互动课件集成版（宿主身份 + 课件运行时，无自建登录）",
   "workspaces": [
@@ -12,7 +12,7 @@
     "dev": "concurrently -n server,web -c cyan,magenta \"pnpm dev:server\" \"pnpm dev:web\"",
     "dev:server": "pnpm --filter @cuoti/server dev",
     "dev:web": "pnpm --filter @cuoti/web dev",
-    "build": "pnpm --filter @cuoti/web build && pnpm --filter @cuoti/server build && node scripts/build-release.mjs",
+    "build": "node scripts/clean-build.mjs && pnpm --filter @cuoti/web build && pnpm --filter @cuoti/server build && node scripts/build-release.mjs",
     "typecheck": "pnpm --filter @cuoti/server typecheck",
     "start": "pnpm --filter @cuoti/server start",
     "samples": "tsx scripts/gen-samples.ts",
@@ -34,7 +34,8 @@
     "test:bank:host": "tsx scripts/qa-bank-host.ts",
     "test:bank:import": "tsx scripts/qa-bank-import-host.ts",
     "test:capture:copy": "tsx scripts/qa-capture-copy-host.ts",
-    "test:pdf": "tsx scripts/qa-pdf-host.ts"
+    "test:pdf": "tsx scripts/qa-pdf-host.ts",
+    "verify:rdfz": "node scripts/verify-rdfz.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

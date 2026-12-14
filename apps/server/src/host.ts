@@ -1,6 +1,11 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createRequire } from 'node:module'
 import { ApiError } from './lib/errors'
+
+const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 
 export type ModelPart = { type: 'text'; text: string } | { type: 'image'; image: { data: string; mimeType: string } }
 export interface ModelMessage {
@@ -40,7 +45,18 @@ interface Runtime {
 let loadedRuntime: Runtime | undefined
 function loadRuntime(): Runtime {
   if (!loadedRuntime) {
-    loadedRuntime = createRequire(import.meta.url)('./rdfz-runtime/server.cjs') as Runtime
+    // 两种布局都要能加载：
+    //  - 发布包：rdfz-runtime/server.cjs 与编译后的 host.js/index.js 同目录（build 时复制）；
+    //  - 源码/测试：仓库根目录下 rdfz-runtime/。缺这个兜底时，任何 import 本文件的
+    //    脚本（qa-* 等）都会在第一次访问 runtime 时抛 MODULE_NOT_FOUND。
+    const here = path.dirname(fileURLToPath(import.meta.url))
+    const packaged = path.join(here, 'rdfz-runtime', 'server.cjs')
+    const fromRoot = path.join(APP_ROOT, 'rdfz-runtime', 'server.cjs')
+    const sdk = fs.existsSync(packaged) ? packaged : fromRoot
+    if (!fs.existsSync(sdk)) {
+      throw new Error(`未找到宿主 SDK：${path.relative(APP_ROOT, sdk)}（发布包需与入口同目录，源码态需在仓库根目录）`)
+    }
+    loadedRuntime = createRequire(import.meta.url)(sdk) as Runtime
   }
   return loadedRuntime
 }

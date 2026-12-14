@@ -6,6 +6,11 @@ import { currentDataRoot } from './host'
 export const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 export const SERVER_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const PUBLIC_SAMPLE_DIR = path.resolve('public', 'samples')
+// 题库位置：发布包内自带一份（build 时复制到入口目录），源码态用仓库根 assets/bank。
+// 这样宿主只复制 build/server/dist 就能加载题库，不再依赖工作目录或外置文件。
+const packagedBank = path.join(path.dirname(fileURLToPath(import.meta.url)), 'assets', 'bank', 'questions.json')
+const repoBank = path.join(APP_ROOT, 'assets', 'bank', 'questions.json')
+const defaultBank = fs.existsSync(packagedBank) ? packagedBank : repoBank
 export const env = {
   llmTimeoutSec: 120,
   ocrTimeoutSec: 25,
@@ -29,7 +34,7 @@ export const env = {
    * 默认落在仓库内 `assets/bank/`，随代码一起分发，换机器不再退回 8 道演示题；
    * 部署时可用 BANK_FILE 指向任意绝对路径（备份/导入/作业日志仍写 data/bank/）。
    */
-  bankFile: path.resolve(APP_ROOT, process.env.BANK_FILE?.trim() || path.join('assets', 'bank', 'questions.json')),
+  bankFile: path.resolve(APP_ROOT, process.env.BANK_FILE?.trim() || defaultBank),
   /** 题库后台管理令牌；未配置时 /api/admin/bank/* 返回 503 */
   adminToken: process.env.ADMIN_TOKEN?.trim() || '',
   /** 应用挂载基址：题图 URL 前缀。宿主默认挂在 /v4，可用 BASE_PATH 覆盖 */
