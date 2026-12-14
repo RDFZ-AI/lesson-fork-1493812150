@@ -2,11 +2,11 @@
 
 > 拍一张错题照片，走完「识别 → 确认 → 定位 → 诊断 → 复习 → 重讲」的完整闭环。
 
-[![version](https://img.shields.io/badge/version-0.4.4-8a4b2a)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.4.5-8a4b2a)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-2f6f4e)](LICENSE)
 [![node](https://img.shields.io/badge/node-%E2%89%A520-3c6e9f)](package.json)
 
-**当前版本：V0.4.4（同步版）**（rdfz.ai 互动课件集成版；业务能力与独立站 `v0.4.4` 对齐，含 PDF 归档）
+**当前版本：V0.4.5**（rdfz.ai 互动课件集成版；业务能力与独立站 `v0.4.4` 对齐，本版完成可托管接入与本地自检）
 
 > **这是集成仓，不是独立站。** 本仓库面向 rdfz.ai 课件运行时：
 > 身份由宿主注入（`sessionUser`），没有邮箱登录、注册与自建令牌，
@@ -265,6 +265,46 @@ python -m pip install sympy antlr4-python3-runtime==4.11
 └── pnpm-lock.yaml
 ```
 
+## 接入 rdfz.ai（构建与运行）
+
+本仓是 rdfz.ai 课件应用（shared 模式）：身份、数据作用域与模型均由宿主注入，仓库不自建登录、不直连供应商。接入只涉及**构建产物布局与启动配置**，业务路由、页面与数据格式不变。
+
+### 产物布局
+
+`pnpm run build` 产出 `build/server/dist`，该目录自包含，平台整体复制即可：
+
+| 内容 | 说明 |
+|---|---|
+| `index.js` | 服务入口，调用 `runtime.startLessonApplication(handler)` |
+| `rdfz-runtime/server.cjs` | 平台提供的宿主 SDK（本仓不含实现，仅随包分发） |
+| `node_modules/` | 只复制已安装的生产依赖：不跑 install、不重新解析版本、不改 lockfile；真实包名 + 同槽位相对链接，保证 sharp 能找到相邻的 `@img/*` 与 libvips |
+| `assets/bank/questions.json` | 随包题库；宿主运行时默认读它 |
+| `package.json` | 入口包元信息（`type: module`） |
+
+前端 `apps/web/dist`（含 `samples/`）由平台复制到 `public/`，入口目录复制到 `server/`。
+
+### 宿主运行所需环境变量
+
+| 变量 | 说明 |
+|---|---|
+| `PORT` | 宿主下发的监听端口（只绑 `127.0.0.1`） |
+| `RDFZ_LESSON_ID` | 课件 ID；对外前缀为 `/lesson-app/<id>/` |
+| `RDFZ_APPLICATION_TOKEN` | 宿主与应用的共享令牌；缺失时应用拒绝启动，所有请求须带 `x-rdfz-application-token` |
+| `RDFZ_OPUS_ROOT` | 课件资源根 |
+| `RDFZ_SCHOOL_DATA_ROOT` | 学校数据根；学生数据落在其下 |
+| `RDFZ_APPLICATION_HEALTH_PATH` | 健康检查相对路径（如 `/api/health`），宿主拼接前缀后探测 |
+
+### 本地验证接入
+
+```bash
+pnpm run build
+pnpm run verify:rdfz
+```
+
+`verify:rdfz` 检查发布目录结构、从产物中加载 `sharp` 与 SDK，再用临时 `RDFZ_*` 环境启动应用并断言：健康检查 200、缺少令牌 403、前缀外路径 404。全部通过即说明发布包可被宿主托管。
+
+> Windows 的 Git Bash 会把 `/api/health` 这类值改写成盘符路径；验证脚本用 `child_process` 直接传 env，绕开该问题。
+
 ## 环境变量
 
 | 变量 | 默认 | 说明 |
@@ -298,6 +338,9 @@ python -m pip install sympy antlr4-python3-runtime==4.11
 | `MAX_IMPORT_MB` / `MAX_IMPORT_COUNT` | `50` / `5000` | 单次导入的体积与题数上限 |
 | `BASE_PATH` | `/v4` | 课件挂载基址；驱动前端 base 与题图 URL 前缀 |
 | `LOG_LEVEL` | `info` | 日志级别 |
+| `RDFZ_LESSON_ID` / `RDFZ_APPLICATION_TOKEN` | 由宿主注入 | 课件 ID 与共享令牌；缺失时应用不启动 |
+| `RDFZ_OPUS_ROOT` / `RDFZ_SCHOOL_DATA_ROOT` | 由宿主注入 | 课件资源根与学校数据根 |
+| `RDFZ_APPLICATION_HEALTH_PATH` | `/api/health` | 健康检查相对路径（平台拼前缀后探测） |
 
 配置示例（本地演示模式，不调用模型）：
 
@@ -338,6 +381,9 @@ pnpm run test:bank:host        # 题库加载、列表、状态（12 条）
 pnpm run test:bank:import      # 导入预检/提交/回滚（9 条）
 pnpm run test:capture:copy     # 框选预处理、追问预生成、导出、复制错题、交叉隔离（30 条）
 pnpm run test:pdf              # PDF 归档：内容/合规/自包含/幂等/合订/越权/降级/配额（32 条）
+
+# 接入自检（需先 pnpm build）
+pnpm run verify:rdfz            # 发布布局、sharp/SDK 加载、启动与健康检查（15 条）
 ```
 
 CI（GitHub Actions）在每次 push / PR 时执行 `pnpm install --frozen-lockfile → typecheck → build → check:secrets`；需要模型密钥的用例不在 CI 中运行。

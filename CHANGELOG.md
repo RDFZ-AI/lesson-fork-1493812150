@@ -2,6 +2,38 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.4.5] - 2026-12-14
+
+接入改造：让本仓可被 rdfz.ai 宿主托管，同时不改动任何业务行为。
+
+### 修复：本地构建不可用
+
+- `scripts/build-release.mjs` 不再调用 `pnpm deploy --prod`（Windows 上固定 0xC0000409 崩溃，风险 R3），改为只复制已安装的生产依赖：不跑 install、不重新解析版本、不改 lockfile。
+  - 每个真实包独占 `node_modules/packages/pN/node_modules/<包名>` 槽位，依赖以相对链接建在同槽位，sharp 的 `@img/*` 与 libvips 仍然相邻；
+  - Windows 使用 junction（不需要开发者模式或管理员权限）；
+  - 手工递归复制替代 `fs.cpSync`：本机 Node 22 上，对“目标目录尚不存在”的 `cpSync` 会直接终止进程且没有 JS 异常，导致打包尾段静默失败。
+- 新增 `scripts/clean-build.mjs`：构建前删除上次的 `build/server/dist/node_modules`。该目录（约 45MB、含链接）会让 `tsc-alias` 在 Windows 上以 0xC0000409 崩溃，表现为 `pnpm build` 在 server 阶段莫名失败。
+- 根 `build` 脚本固定为 `clean-build → web build → server build → build-release`。
+
+### 修复：源码态读不到宿主 SDK
+
+- `apps/server/src/host.ts` 兼容两种布局：优先入口同目录的 `rdfz-runtime/server.cjs`（发布包），回退仓库根目录（源码与测试），缺失时给出可读错误。此前源码态任何触碰运行时（如宿主写锁）的脚本都会 `MODULE_NOT_FOUND`。
+
+### 变更：题库随发布包分发
+
+- `apps/server/src/env.ts` 的题库默认位置改为“打包位置优先”（`<入口目录>/assets/bank/questions.json`），否则回退仓库 `assets/bank`；`BANK_FILE` 仍可显式覆盖。发布包因此自包含，宿主不必外置题库。
+
+### 新增：接入自检
+
+- `scripts/verify-rdfz.mjs`（`pnpm run verify:rdfz`，15 条断言）：发布目录结构、从产物加载 sharp 与 SDK、以临时 `RDFZ_*` 环境启动应用，断言健康检查 200、缺少令牌 403、前缀外路径 404。
+- 通过 `child_process` 直接传 env，避开 Git Bash 把 `/api/health` 改写成盘符路径的问题。
+
+### 影响范围
+
+- 只涉及构建/发布与启动路径；业务路由、接口契约、页面、数据格式、身份与权限均未改动。
+- 未修改 `rdfz-runtime/server.cjs`（平台 SDK），未引入新依赖，lockfile 无变更。
+- 验证：`verify:rdfz` 15/15、`test:pdf` 32、`test:capture:copy` 30、`test:bank:host` 12、`test:bank:import` 9、`test:identity` 6、`test:identity:host` 13、`qa-locate`（`bank_size 945`）、`typecheck` / `web tsc` / `check:secrets` 全绿；`pnpm build` 在 Windows 本地成功产出可托管目录。
+
 ## [0.4.4] - 2026-12-13
 
 与独立站 `v0.4.4` 的能力同步版：**新增 PDF 归档**，实现与独立站同源同语义，其余能力保持不变。

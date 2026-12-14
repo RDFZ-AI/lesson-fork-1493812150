@@ -5,9 +5,9 @@
 
 ## 构建和发布布局
 
-根 package.json 的 build 先调用 web 与 server 的实际 build，再由 scripts/build-release.mjs 组装发布包。没有改动依赖声明或锁文件。Vite 优先读取 NEXT_PUBLIC_BASE_PATH。前端产物为 apps/web/dist，并包含原公开 samples 资源。服务入口为 build/server/dist/index.js；该入口所在目录同时包含所有编译模块、package.json、独立生产 node_modules 和 rdfz-runtime/server.cjs。SDK 由平台提供，不在本候选复写。
+根 package.json 的 build 先用 scripts/clean-build.mjs 清掉上次发布依赖，再调用 web 与 server 的实际 build，最后由 scripts/build-release.mjs 组装发布包。没有改动依赖声明或锁文件。build-release 只复制已安装的生产依赖（不跑 install、不重新解析版本），每个包占独立槽位并以相对链接建同槽位依赖，保证 sharp 的原生库相邻可加载；Windows 使用 junction，无需额外权限。Vite 优先读取 NEXT_PUBLIC_BASE_PATH。前端产物为 apps/web/dist，并包含原公开 samples 资源。服务入口为 build/server/dist/index.js；该入口所在目录同时包含所有编译模块、package.json、独立生产 node_modules、随包题库 assets/bank/questions.json 和 rdfz-runtime/server.cjs。SDK 由平台提供，本仓只分发不修改其实现。host.ts 加载 SDK 时先找入口同目录，找不到再回退仓库根目录，因此源码态运行测试脚本与脚本工具也不需要先构建。
 
-宿主将前端产物复制到 public，将入口所在目录复制到 server；index.js 的相对模块、生产依赖和 host.js 引入的 ./rdfz-runtime/server.cjs 均位于 server 内。公开样本从工作目录 public/samples 读取，不依赖源码树。健康检查 /api/health 在身份验证、业务存储和模型调用之前返回，不创建数据目录或获取业务锁。
+宿主将前端产物复制到 public，将入口所在目录复制到 server；index.js 的相对模块、生产依赖和 host.js 引入的 ./rdfz-runtime/server.cjs 均位于 server 内。公开样本从工作目录 public/samples 读取，不依赖源码树。健康检查 /api/health 在身份验证、业务存储和模型调用之前返回，不创建数据目录或获取业务锁。接入自检用 `pnpm run build && pnpm run verify:rdfz`：检查发布布局、在产物中加载 sharp 与 SDK、以临时 RDFZ_* 环境启动应用，并断言健康检查 200、缺少令牌 403、前缀外路径 404。
 
 ## 登录与会话
 
